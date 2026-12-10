@@ -173,5 +173,4 @@ Close the program and delete `parking.dat`. The next run starts with an empty lo
 ```
 README.md                                This file
 parking.c                                Source code
-
 ```
