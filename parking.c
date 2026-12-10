@@ -1,8 +1,3 @@
-/*
- * SMART PARKING MANAGEMENT SYSTEM
- * Mini Project - Programming in C
- * Concepts: structures, arrays, pointers, functions, file handling
- */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -11,23 +6,20 @@
 #define TOTAL_SLOTS 20
 #define DATA_FILE   "parking.dat"
 
-/* Slot status */
 #define FREE      0
 #define OCCUPIED  1
 #define RESERVED  2
 
-/* Vehicle types */
 #define BIKE  1
 #define CAR   2
 #define TRUCK 3
 
-/* Parking rate per hour (Rs.) indexed by vehicle type */
 const int RATE[4] = {0, 10, 20, 40};
 
 struct Slot {
     int  slotNo;
-    int  type;              /* BIKE, CAR or TRUCK */
-    int  status;            /* FREE, OCCUPIED or RESERVED */
+    int  type;
+    int  status;           
     char vehicleNo[16];
     int  entryHour, entryMin;
 };
@@ -38,7 +30,6 @@ struct ParkingLot {
     float revenue;
 };
 
-/* ---------- Input helpers ---------- */
 
 int readInt(const char *prompt, int lo, int hi) {
     char buf[64], extra;
@@ -104,16 +95,14 @@ int readType(void) {
     return readInt("Enter type: ", 1, 3);
 }
 
-/* ---------- Lot setup and file handling ---------- */
-
 void initLot(struct ParkingLot *lot) {
     int i;
     memset(lot, 0, sizeof *lot);
     for (i = 0; i < TOTAL_SLOTS; i++) {
         lot->slots[i].slotNo = i + 1;
-        if (i < 5)       lot->slots[i].type = BIKE;   /* slots 1-5   */
-        else if (i < 15) lot->slots[i].type = CAR;    /* slots 6-15  */
-        else             lot->slots[i].type = TRUCK;  /* slots 16-20 */
+        if (i < 5)       lot->slots[i].type = BIKE;   
+        else if (i < 15) lot->slots[i].type = CAR;    
+        else             lot->slots[i].type = TRUCK;  
         lot->slots[i].status = FREE;
     }
 }
@@ -141,8 +130,6 @@ void loadLot(struct ParkingLot *lot) {
     printf("Starting with an empty parking lot.\n");
 }
 
-/* ---------- Pointer-returning search functions ---------- */
-
 struct Slot *findFreeSlot(struct ParkingLot *lot, int type) {
     int i;
     for (i = 0; i < TOTAL_SLOTS; i++)
@@ -165,8 +152,6 @@ void clearSlot(struct Slot *s) {
     s->vehicleNo[0] = '\0';
     s->entryHour = s->entryMin = 0;
 }
-
-/* ---------- Menu operations ---------- */
 
 void parkVehicle(struct ParkingLot *lot) {
     char vno[16];
@@ -222,9 +207,9 @@ void exitVehicle(struct ParkingLot *lot) {
         return;
     }
 
-    hours = (minutes + 59) / 60;      /* round up to full hours */
+    hours = (minutes + 59) / 60;      
     if (hours == 0)
-        hours = 1;                    /* minimum one hour */
+        hours = 1;                    
     fee = hours * RATE[s->type];
 
     printf("\n------ PARKING BILL ------\n");
@@ -354,8 +339,6 @@ void showSummary(const struct ParkingLot *lot) {
     printf("Vehicles served   : %d\n", lot->vehiclesServed);
     printf("Total revenue     : Rs.%.2f\n", lot->revenue);
 }
-
-/* ---------- Main ---------- */
 
 int main(void) {
     struct ParkingLot lot;
