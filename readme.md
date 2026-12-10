@@ -171,7 +171,7 @@ Close the program and delete `parking.dat`. The next run starts with an empty lo
 ## Project Files
 
 ```
-parking.c                                Source code
-Smart_Parking_Mini_Project_Report.docx   Mini project report
 README.md                                This file
+parking.c                                Source code
+
 ```
