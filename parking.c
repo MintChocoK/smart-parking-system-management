@@ -5,6 +5,7 @@
 
 #define TOTAL_SLOTS 20
 #define DATA_FILE   "parking.dat"
+#define DATA_MAGIC  0x50524B32   /* marks a valid parking.dat of this version */
 
 #define FREE      0
 #define OCCUPIED  1
@@ -25,9 +26,10 @@ struct Slot {
 };
 
 struct ParkingLot {
+    int  magic;
     struct Slot slots[TOTAL_SLOTS];
-    int   vehiclesServed;
-    float revenue;
+    int  vehiclesServed;
+    int  revenue;          /* whole rupees */
 };
 
 
@@ -98,6 +100,7 @@ int readType(void) {
 void initLot(struct ParkingLot *lot) {
     int i;
     memset(lot, 0, sizeof *lot);
+    lot->magic = DATA_MAGIC;
     for (i = 0; i < TOTAL_SLOTS; i++) {
         lot->slots[i].slotNo = i + 1;
         if (i < 5)       lot->slots[i].type = BIKE;   
@@ -117,15 +120,42 @@ void saveLot(const struct ParkingLot *lot) {
     fclose(fp);
 }
 
+/* Returns 1 if the loaded data looks sane, 0 if it is corrupted or old. */
+int lotIsValid(struct ParkingLot *lot) {
+    int i, expectedType;
+    struct Slot *s;
+
+    if (lot->magic != DATA_MAGIC || lot->vehiclesServed < 0 || lot->revenue < 0)
+        return 0;
+    for (i = 0; i < TOTAL_SLOTS; i++) {
+        s = &lot->slots[i];
+        expectedType = (i < 5) ? BIKE : (i < 15) ? CAR : TRUCK;
+        if (s->slotNo != i + 1 || s->type != expectedType)
+            return 0;
+        if (s->status < FREE || s->status > RESERVED)
+            return 0;
+        s->vehicleNo[sizeof s->vehicleNo - 1] = '\0';
+        if (s->status != FREE && strlen(s->vehicleNo) < 4)
+            return 0;
+        if (s->status == OCCUPIED &&
+            (s->entryHour < 0 || s->entryHour > 23 ||
+             s->entryMin < 0 || s->entryMin > 59))
+            return 0;
+    }
+    return 1;
+}
+
 void loadLot(struct ParkingLot *lot) {
     FILE *fp = fopen(DATA_FILE, "rb");
-    if (fp != NULL && fread(lot, sizeof *lot, 1, fp) == 1) {
+    if (fp != NULL) {
+        if (fread(lot, sizeof *lot, 1, fp) == 1 && lotIsValid(lot)) {
+            fclose(fp);
+            printf("Previous parking data loaded.\n");
+            return;
+        }
         fclose(fp);
-        printf("Previous parking data loaded.\n");
-        return;
+        printf("Saved data was unreadable or from an older version. Ignoring it.\n");
     }
-    if (fp != NULL)
-        fclose(fp);
     initLot(lot);
     printf("Starting with an empty parking lot.\n");
 }
@@ -190,7 +220,7 @@ void parkVehicle(struct ParkingLot *lot) {
 void exitVehicle(struct ParkingLot *lot) {
     char vno[16];
     struct Slot *s;
-    int h, m, minutes, hours, fee;
+    int h, m, minutes, hours, fee, nextDay = 0;
 
     readVehicleNo(vno);
     s = findByVehicle(lot, vno, OCCUPIED);
@@ -201,10 +231,9 @@ void exitVehicle(struct ParkingLot *lot) {
 
     readTime("Enter exit time:", &h, &m);
     minutes = (h * 60 + m) - (s->entryHour * 60 + s->entryMin);
-    if (minutes < 0) {
-        printf("Exit time is earlier than entry time (%02d:%02d). "
-               "Bill not generated.\n", s->entryHour, s->entryMin);
-        return;
+    if (minutes < 0) {              /* exit is earlier on the clock: next day */
+        minutes += 24 * 60;
+        nextDay = 1;
     }
 
     hours = (minutes + 59) / 60;      
@@ -217,13 +246,13 @@ void exitVehicle(struct ParkingLot *lot) {
     printf("Type       : %s\n", typeName(s->type));
     printf("Slot       : %d\n", s->slotNo);
     printf("Entry      : %02d:%02d\n", s->entryHour, s->entryMin);
-    printf("Exit       : %02d:%02d\n", h, m);
+    printf("Exit       : %02d:%02d%s\n", h, m, nextDay ? " (next day)" : "");
     printf("Duration   : %d min (billed %d hr @ Rs.%d)\n",
            minutes, hours, RATE[s->type]);
     printf("Amount     : Rs.%d\n", fee);
     printf("--------------------------\n");
 
-    lot->revenue += (float)fee;
+    lot->revenue += fee;
     lot->vehiclesServed++;
     clearSlot(s);
     saveLot(lot);
@@ -337,7 +366,7 @@ void showSummary(const struct ParkingLot *lot) {
     printf("Free              : %d\n", fre);
     printf("Occupancy         : %.1f%%\n", occ * 100.0 / TOTAL_SLOTS);
     printf("Vehicles served   : %d\n", lot->vehiclesServed);
-    printf("Total revenue     : Rs.%.2f\n", lot->revenue);
+    printf("Total revenue     : Rs.%d\n", lot->revenue);
 }
 
 int main(void) {
